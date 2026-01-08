@@ -13,36 +13,162 @@ This structure improves **readability**, **maintainability**, and **auditability
 
 ## 📁 `src/` — Smart Contracts
 
-The `src/` directory contains **all production smart contracts** that define the stablecoin protocol.
+## 🔑 Core Functions & Protocol Patterns
 
-This includes:
+This section highlights the **most relevant functions** and the **key design patterns** used in the protocol. Together, they define the core behavior, security guarantees, and DeFi best practices of the stablecoin system.
 
-* The stablecoin token itself
-* The engine / core logic
-* Interfaces, libraries, and helpers
+---
 
-### 🎯 Purpose
+## 🧩 Core User Functions
 
-* Define **protocol rules**
-* Enforce **collateralization**
-* Control **minting and burning**
-* Interact with **price oracles**
-* Maintain system invariants
+### 🏦 Collateral Management
 
-### Typical responsibilities
+These functions handle user collateral deposits and withdrawals.
 
-* Validate collateral deposits
-* Calculate USD value using price feeds
-* Mint / burn stablecoins
-* Handle liquidation logic (if present)
-* Expose view functions for protocol state
+* **`depositCollateral(token, amount)`**
+  Allows users to deposit approved collateral tokens into the protocol.
+  Updates internal accounting and increases the user’s collateral balance.
 
-All contracts in `src/` are expected to be:
+* **`redeemCollateral(token, amount)`**
+  Allows users to withdraw collateral, provided their position remains healthy after redemption.
 
-* Deterministic
-* Gas-efficient
-* Fully tested
-* Ready for deployment
+* **`depositCollateralAndMintDsc(token, collateralAmount, dscAmount)`**
+  Convenience function that deposits collateral and mints stablecoins in a single transaction.
+
+* **`redeemCollateralForDsc(token, collateralAmount, dscAmount)`**
+  Burns stablecoins and redeems collateral atomically, improving UX and reducing transaction count.
+
+---
+
+### 💵 Stablecoin Minting & Burning
+
+These functions control the supply of the stablecoin and enforce collateralization rules.
+
+* **`mintDsc(amount)`**
+  Mints new stablecoins for the user, only if their position maintains a healthy collateral ratio.
+
+* **`burnDsc(amount)`**
+  Burns stablecoins from the user’s balance, reducing their outstanding debt.
+
+> 🔒 **Access Control Pattern**
+> The stablecoin token itself can only be minted or burned by the protocol engine contract, preventing unauthorized supply changes.
+
+---
+
+### ⚠️ Liquidation Mechanics
+
+Liquidation functions protect the system from undercollateralized positions.
+
+* **`liquidate(collateralToken, user, debtToCover)`**
+  Allows third parties to liquidate unhealthy positions:
+
+  * The liquidator burns stablecoins to cover part of the user’s debt
+  * In return, the liquidator receives the user’s collateral at a discount (liquidation bonus)
+
+This mechanism ensures protocol solvency and incentivizes external keepers to maintain system health.
+
+---
+
+## 📊 Pricing & Risk Calculations
+
+### 🔮 Oracle Integration
+
+* **`getUsdValue(token, amount)`**
+  Converts collateral amounts into USD using Chainlink Price Feeds.
+
+* **`getTokenAmountFromUsd(token, usdAmount)`**
+  Converts USD-denominated values back into collateral token amounts.
+
+> 🧠 **Oracle Pattern**
+> The protocol relies on decentralized price feeds to ensure accurate and manipulation-resistant valuations.
+
+---
+
+### ❤️ Health Factor
+
+* **`getHealthFactor(user)`**
+  Computes the safety of a user’s position based on:
+
+  * Total collateral value
+  * Total debt
+  * Liquidation threshold
+
+If the health factor drops below `1`, the position becomes eligible for liquidation.
+
+---
+
+## 🧠 Key Design Patterns
+
+### 1️⃣ Overcollateralization
+
+The protocol enforces **overcollateralization**, meaning the USD value of deposited collateral must always exceed the value of minted stablecoins.
+
+This ensures:
+
+* Stability of the peg
+* System solvency during market volatility
+
+---
+
+### 2️⃣ Checks-Effects-Interactions (CEI)
+
+All state-changing functions follow the **CEI pattern**:
+
+1. Validate inputs and invariants
+2. Update internal state
+3. Perform external calls (token transfers)
+
+This reduces the risk of reentrancy attacks.
+
+---
+
+### 3️⃣ Custom Errors
+
+The protocol uses **custom errors instead of `require` strings** to reduce gas costs and improve clarity.
+
+```solidity
+error DSCEngine__HealthFactorTooLow();
+```
+
+---
+
+### 4️⃣ Immutable & Constant Variables
+
+Critical configuration values (e.g. liquidation threshold, precision constants) are declared as `immutable` or `constant` to:
+
+* Reduce gas costs
+* Prevent accidental modification
+
+---
+
+### 5️⃣ Engine Pattern (Controller Contract)
+
+The system is split into:
+
+* **Stablecoin token contract** (ERC20)
+* **Engine contract** (business logic)
+
+This separation:
+
+* Improves auditability
+* Simplifies upgrades
+* Prevents logic from being mixed with token mechanics
+
+---
+
+### 6️⃣ Pull-over-Push Payments
+
+The protocol avoids pushing funds automatically and instead requires explicit user interaction for withdrawals, minimizing external call risks.
+
+---
+
+## 🧪 Testing Philosophy
+
+These patterns and functions are thoroughly tested using:
+
+* Unit tests for edge cases and revert conditions
+* Integration tests for full protocol flows
+* Invariant-style assumptions (collateral ≥ debt)
 
 ---
 
